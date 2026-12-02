@@ -53,12 +53,13 @@ test('api', function () {
     // default
     expect(redis()->get('something', 'weird'))->toEqual('weird');
 
-    // set and get infinite
-    expect(redis()->set('something', 'wicked'))->toBeTrue()
-        ->and(redis()->get('something'))->toEqual('wicked');
+    // Bypass the in-memory store so the read proves Redis persisted the write.
+    expect(redis()->set('something', 'wicked'))->toBeTrue();
+    redis()->flushstore();
+    expect(redis()->get('something'))->toEqual('wicked');
 
     // remove
-    redis()->remove('something');
+    expect(redis()->remove('something'))->toBeTrue();
     expect(redis()->get('something'))->toBeNull();
 
     // with expiration

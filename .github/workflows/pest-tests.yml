@@ -1,15 +1,11 @@
-name: Pest Tests
+name: Redis cache tests
 
 on:
-  workflow_dispatch:
   push:
-    paths:
-      - "**.php"
-      - "composer.lock"
   pull_request:
-    paths:
-      - "**.php"
-      - "composer.lock"
+
+permissions:
+  contents: read
 
 jobs:
   test:
@@ -17,36 +13,25 @@ jobs:
 
     services:
       redis:
-        image: redis
-        
+        image: redis:8-alpine
+        ports:
+          - 6379:6379
+        options: --health-cmd "redis-cli ping" --health-interval 2s --health-timeout 2s --health-retries 10
+
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
       - name: Setup PHP
         uses: shivammathur/setup-php@v2
         with:
-          php-version: 8.2
+          php-version: '8.4'
+          extensions: curl, dom, gd, intl, mbstring, zip
           tools: composer:v2
-          coverage: xdebug
-
-      - name: Cache composer dependencies
-        uses: actions/cache@v4
-        with:
-          path: vendor
-          key: composer-${{ hashFiles('composer.lock') }}
+          coverage: none
 
       - name: Install
-        env:
-          REDIS_HOST: 127.0.0.1
-          REDIS_PORT: 6379
-        run: composer kirby
+        run: composer install --no-interaction --prefer-dist
 
-      - name: Test & publish code coverage
-        uses: paambaati/codeclimate-action@v8.0.0
-        with:
-          coverageCommand: vendor/bin/pest --ci
-          coverageLocations: ${{github.workspace}}/tests/clover.xml:clover
-        env:
-          CC_TEST_REPORTER_ID: ${{ secrets.CC_TEST_REPORTER_ID }}
-
+      - name: Test against Redis
+        run: vendor/bin/pest --ci
